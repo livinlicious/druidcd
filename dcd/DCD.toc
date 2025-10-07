@@ -1,0 +1,9 @@
+## Interface: 11200
+## Title: Druid Cooldown Check
+## Notes: Simple addon to check druid cooldowns via BigWigs
+## Author: Livn
+## Version: 1.0
+## Dependencies: BigWigs
+## SavedVariables: DCD_DB
+
+DCD.lua
