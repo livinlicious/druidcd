@@ -6,6 +6,7 @@ local DCD = {
     autoSyncInterval = 60,  -- 60 seconds between checks (normal mode)
     nextSpellToCheck = "brez",  -- Alternate between brez and tranquility
     testMode = false,  -- Test mode = 10sec intervals + debug output
+    enabled = true,  -- Master on/off toggle
 }
 
 -- Spell definitions with cooldown durations
@@ -151,6 +152,7 @@ function DCD:SaveData()
     end
     DCD_DB.cooldowns = self.cooldowns
     DCD_DB.testMode = self.testMode
+    DCD_DB.enabled = self.enabled
 end
 
 -- Load data from DB
@@ -158,12 +160,17 @@ function DCD:LoadData()
     if DCD_DB then
         self.cooldowns = DCD_DB.cooldowns or {}
         self.testMode = DCD_DB.testMode or false
+        if DCD_DB.enabled ~= nil then
+            self.enabled = DCD_DB.enabled
+        else
+            self.enabled = true
+        end
     end
 end
 
 -- Start background sync (checks one spell at a time, alternating)
 function DCD:StartSync(spellKey)
-    if self.syncInProgress then
+    if self.syncInProgress or not self.enabled then
         return
     end
 
@@ -345,6 +352,25 @@ SlashCmdList["DCD"] = function(msg)
         return
     end
 
+    if msg == "toggle" then
+        -- Toggle enabled state
+        DCD.enabled = not DCD.enabled
+        DCD:SaveData()
+        if DCD.enabled then
+            DEFAULT_CHAT_FRAME:AddMessage("|cFF00FF00DCD:|r Enabled")
+            timeSinceLastCheck = 0  -- Reset timer to sync immediately
+        else
+            DEFAULT_CHAT_FRAME:AddMessage("|cFFFF0000DCD:|r Disabled")
+        end
+        return
+    end
+
+    -- Check if disabled for all other commands
+    if not DCD.enabled then
+        DEFAULT_CHAT_FRAME:AddMessage("|cFFFF0000Druid Cooldown Check disabled, type /dcd toggle to enable")
+        return
+    end
+
     if msg == "" then
         -- Show status from stored data
         DCD:OutputStatus("chat")
@@ -365,6 +391,7 @@ SlashCmdList["DCD"] = function(msg)
         DEFAULT_CHAT_FRAME:AddMessage("|cFF00FF00DCD Commands:|r")
         DEFAULT_CHAT_FRAME:AddMessage("/dcd - Show cooldowns")
         DEFAULT_CHAT_FRAME:AddMessage("/dcd raid - Announce to raid")
+        DEFAULT_CHAT_FRAME:AddMessage("/dcd toggle - Enable/disable auto-tracking")
         DEFAULT_CHAT_FRAME:AddMessage("/dcd testmode - Toggle test mode (10s intervals + debug)")
     end
 end
@@ -376,7 +403,8 @@ local function OnLoad()
 
     if HookBigWigsMessages() then
         local modeText = DCD.testMode and " (Test mode)" or ""
-        DEFAULT_CHAT_FRAME:AddMessage("|cFF00FF00DCD loaded!|r Auto-tracking cooldowns" .. modeText .. ". Type /dcd")
+        local statusText = DCD.enabled and "Auto-tracking cooldowns" or "Disabled"
+        DEFAULT_CHAT_FRAME:AddMessage("|cFF00FF00DCD loaded!|r " .. statusText .. modeText .. ". Type /dcd")
 
         -- Start initial sync after 2 seconds (if in raid)
         local initFrame = CreateFrame("Frame")
